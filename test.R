@@ -1,14 +1,11 @@
-pipe_conv <- function(y0, lo = 8e9, hi = 10e9, line = 10e9, h = 5) {
-  start <- panel %>%
-    filter(year == y0, quarter == 2, assets_tot >= lo, assets_tot < hi) %>%
-    select(join_number, a0 = assets_tot)
-  end <- panel %>%
-    filter(year == y0 + h, quarter == 2) %>%
-    select(join_number, a1 = assets_tot)
-  d <- left_join(start, end, by = "join_number")
-  data.frame(origin = y0, pipeline = nrow(d),
-             still_present = sum(!is.na(d$a1)),
-             crossed = sum(d$a1 >= line, na.rm = TRUE),
-             conversion = round(mean(d$a1 >= line, na.rm = TRUE), 2))
-}
-bind_rows(lapply(c(2011, 2013, 2014, 2016, 2019, 2021), pipe_conv))
+## ---- which credit unions does the fill add in the latest quarter? -----------------
+raw0 <- readRDS(file.path(DATA_DIR, "_cr_panel.rds"))          # the panel before any fixes
+raw0 <- as.data.table(raw0)[, qidx := as.integer(year) * 4L + as.integer(quarter)]
+QZ0  <- max(cr$qidx)
+blank_now <- raw0[qidx == QZ0 & (is.na(county_code) | county_code == 0), cu_number]
+cat("Credit unions with county_code 0/blank in", QZ0, ":", length(blank_now), "\n")   ## LOOK
+cr[qidx == QZ0 & cu_number %in% blank_now,
+   .(cu_number, state_code, fips, cu_type, rural, assets_m = round(assets_tot / 1e6, 1))][order(-rural)]   ## LOOK
+## how long have they been blank? (a recent run of zeros = filing issue; years of zeros = real data gap)
+raw0[cu_number %in% blank_now, .(first_blank = min(qidx[county_code %in% 0 | is.na(county_code)]),
+                                 last_good   = max(qidx[!(county_code %in% 0) & !is.na(county_code)])), by = cu_number]   ## LOOK
