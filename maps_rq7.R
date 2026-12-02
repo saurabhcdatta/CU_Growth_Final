@@ -29,8 +29,26 @@ Y1 <- 2011L; Y2 <- q_year(QZ) - 1L                       # full years, as on the
 CAP7 <- function(extra = "") paste(strwrap(paste0(
   "Rural = county neither in nor adjacent to a metro area (12 CFR 1026.35, via USDA-ERS 2024 Urban Influence Codes). ",
   "Federally insured credit unions of every size, by headquarters county. ", extra, " Preliminary."), width = 165), collapse = "\n")
+## colours -- set here so this script does not depend on which version of maps.R ran
+## (same values as the colour-blind-safe palette in maps.R)
+C_NONRURAL <- "#F2F2F2"; C_CTY <- "#FFFFFF"; C_STATE <- "#4A5A62"; C_NOOFFICE <- "#D94801"
 C_START <- "#0E4C55"                                      # start-ups: the teal used on the RQ7 slides
-C_LEFT  <- ORANGE3[2]                                     # credit unions that left: strong orange
+C_LEFT  <- "#E6550D"                                      # credit unions that left: strong orange
+C_FEWER <- "#FDAE6B"                                      # fewer headquarters: mid orange
+C_SAME  <- "#08519C"                                      # same or more: dark blue
+C_NONE  <- "#BFC6C9"                                      # no headquarters either year: grey
+C_RURAL <- "#D9C9A3"                                      # rural county background (as map 17)
+
+## theme and save helper, in case maps.R did not define them in this session
+if (!exists("TH")) TH <- theme_void(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", size = 15, hjust = 0),
+        plot.subtitle = element_text(size = 10.5, colour = "#5B6B72", hjust = 0),
+        plot.caption = element_text(size = 8, colour = "#5B6B72", hjust = 0),
+        legend.position = "bottom", legend.direction = "horizontal", legend.box = "horizontal",
+        legend.title = element_text(size = 9, face = "bold"), legend.text = element_text(size = 8.5),
+        legend.key.size = unit(0.4, "cm"), plot.margin = margin(8, 8, 8, 8))
+if (!exists("MAP_DIR")) { MAP_DIR <- file.path(OUT_DIR, "maps"); dir.create(MAP_DIR, recursive = TRUE, showWarnings = FALSE) }
+if (!exists("sv")) sv <- function(p, name) ggsave(file.path(MAP_DIR, paste0(name, ".png")), p, width = 11, height = 7.6, dpi = 300, bg = "white")
 
 ## ---- 18.1  rural credit unions that left, by county ------------------------------
 ## county = where the credit union last reported; conversions (an old number that
@@ -69,7 +87,7 @@ p18 <- ggplot() +
              fill = C_START, colour = "white", size = 5.5, stroke = 0.8) +
   geom_label(data = starts, aes(X, Y, label = lab), nudge_y = 75000, size = 3.2, fontface = "bold",
              colour = C_START, fill = "white", label.size = 0, label.padding = unit(0.12, "lines")) +
-  scale_fill_manual(values = c("Non-rural county" = C_NONRURAL, "Rural county" = "#D9C9A3"), name = NULL, na.value = C_NONRURAL) +
+  scale_fill_manual(values = c("Non-rural county" = C_NONRURAL, "Rural county" = C_RURAL), name = NULL, na.value = C_NONRURAL) +
   scale_size_area(max_size = 8, breaks = c(1, 2, 4), name = "Rural credit unions that left, per county") +
   scale_shape_manual(values = c("Genuine start-up (year it first reported)" = 23), name = NULL) +
   labs(title = sprintf("%d rural credit unions left between %d and %d. %d new ones started.", n_left, Y1, Y2, n_start),
@@ -98,8 +116,8 @@ print(table(K19$change))                                                        
 cat("Rural headquarters:", sum(K19$hq_2011), "in", q_lab(q0), "->", sum(K19$hq_now), "in", q_lab(QZ), "\n")   ## LOOK
 
 ## ---- 19.2  map 19 -------------------------------------------------------------------
-COL19 <- c("Lost all its headquarters" = C_NOOFFICE, "Fewer headquarters" = ORANGE3[1],
-           "Same or more" = BLUE4[3], "No headquarters in either year" = "#BFC6C9")
+COL19 <- c("Lost all its headquarters" = C_NOOFFICE, "Fewer headquarters" = C_FEWER,
+           "Same or more" = C_SAME, "No headquarters in either year" = C_NONE)
 M19 <- merge(cty_sf, K19, by = "fips", all.x = TRUE)
 M19$change <- factor(ifelse(is.na(M19$change), "Non-rural county", as.character(M19$change)), levels = c(LV19, "Non-rural county"))
 n_lost <- sum(K19$change == "Lost all its headquarters"); n_had <- sum(K19$hq_2011 > 0L)
